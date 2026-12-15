@@ -1,0 +1,79 @@
+# ==========================================
+# 1. APPLICATION & ENVIRONMENT CONFIGURATION
+# ==========================================
+spring:
+  application:
+    name: MultiModalApplication-RAG-Studio
+  config:
+    import: optional:file:.env[.properties]
+
+  # ==========================================
+  # 2. SPRING AI (LLM & EMBEDDINGS)
+  # ==========================================
+  ai:
+    google:
+      genai:
+        api-key: ${GEMINI_API_KEY}
+        chat:
+          model: gemini-3.1-flash-lite-preview
+          temperature: 0.4
+        embedding:
+          api-key: ${GEMINI_API_KEY}
+          text:
+            model: gemini-embedding-001
+            dimensions: 2048
+
+    # ==========================================
+    # 3. VECTOR DATABASE (PINECONE)
+    # ==========================================
+    vectorstore:
+      pinecone:
+        api-key: ${PINECONE_API_KEY}
+        index-name: shop-support
+        namespace: multimodal-uploads
+
+  # ==========================================
+  # 4. FILE UPLOAD & ASYNC STREAMING LIMITS
+  # ==========================================
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+  mvc:
+    async:
+      request-timeout: 180s
+
+# ==========================================
+# 5. SERVER CONFIGURATION
+# ==========================================
+server:
+  port: 8890
+
+# ==========================================
+# 6. RAG PIPELINE TUNING
+# ==========================================
+rag:
+  chunk-size: 400
+  top-k: 5
+  similarity-threshold: 0.0
+  max-docs-per-conversation: 5
+  max-chunks-per-file: 300
+
+# ==========================================
+# 7. AGENTIC LIVE TOOLS (WEB SEARCH & WEATHER)
+# ==========================================
+tools:
+  tavily:
+    api-key: ${TAVILY_API_KEY}
+    base-url: https://api.tavily.com
+  weather:
+    api-key: ${WEATHER_API_KEY}
+    base-url: https://api.weatherapi.com/v1
+
+# ==========================================
+# 8. LOGGING
+# ==========================================
+logging:
+  level:
+    root: INFO
+    com.mmda.MultiModalApplication: INFO

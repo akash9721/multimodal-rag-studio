@@ -1,0 +1,22 @@
+﻿# Compiled class files and Maven build output
+target/
+*.class
+*.jar
+*.war
+
+# IntelliJ IDEA files
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# Environment variables & local secrets
+.env
+*.env
+application-local.properties
+application-local.yaml
+
+# Logs and OS files
+*.log
+.DS_Store
+Thumbs.db

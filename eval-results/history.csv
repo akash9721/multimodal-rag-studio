@@ -1,0 +1,4 @@
+time,chunkSize,topK,threshold,chatModel,embeddingModel,answerable,retrievalHits,answersCorrect,falseRefusals,unanswerable,correctRefusals,holdoutTotal,holdoutCorrect
+20261213-220441,400,5,0.0,gemini-3.1-flash-lite-preview,gemini-embedding-001,33,33,33,0,8,7,8,7
+20261213-223055,150,3,0.0,gemini-3.1-flash-lite-preview,gemini-embedding-001,33,33,32,1,8,6,8,8
+20261213-224524,100,2,0.0,gemini-3.1-flash-lite-preview,gemini-embedding-001,33,31,32,2,8,7,8,7
