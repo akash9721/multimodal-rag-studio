@@ -1,13 +1,14 @@
 package com.mmda.MultiModalApplication.utils;
 
+import com.mmda.MultiModalApplication.dto.SourceInfo;
 import org.springframework.ai.document.Document;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
 /**
  * Small reusable helpers (utility class: never instantiated, only static methods).
@@ -50,20 +51,57 @@ public final class Helpers {
         return name.isBlank() ? "document" : name;
     }
 
-    /** Joins retrieved chunks into ONE context string, each labelled with its source file. */
+    /**
+     * Joins retrieved chunks into ONE context string. Every chunk gets a NUMBER ("Source 1", "Source 2" ...)
+     * so the model can cite it as [1], [2] in its answer. The numbers match toSources(), which the GUI uses.
+     */
     public static String formatContext(List<Document> chunks) {
-        return chunks.stream().map(Helpers::label).collect(Collectors.joining("\n\n---\n\n"));
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < chunks.size(); i++) {
+            if (i > 0) {
+                sb.append("\n\n---\n\n");
+            }
+            sb.append(label(i + 1, chunks.get(i))).append('\n').append(chunks.get(i).getText());
+        }
+        return sb.toString();
     }
 
-    private static String label(Document chunk) {
+    /** The same chunks as small objects for the GUI (file, position, short excerpt), numbered like formatContext(). */
+    public static List<SourceInfo> toSources(List<Document> chunks) {
+        List<SourceInfo> out = new ArrayList<>();
+        for (int i = 0; i < chunks.size(); i++) {
+            Document chunk = chunks.get(i);
+            Map<String, Object> md = chunk.getMetadata();
+            Object file = md.get("source_file");
+            Object index = md.get("chunk_index");   // Pinecone may return numbers as Double (3.0)
+            Object total = md.get("chunk_total");
+            out.add(new SourceInfo(
+                    i + 1,
+                    file == null ? "document" : String.valueOf(file),
+                    index instanceof Number n ? n.intValue() : 0,
+                    total instanceof Number t ? t.intValue() : 0,
+                    excerpt(chunk.getText())));
+        }
+        return out;
+    }
+
+    private static String label(int number, Document chunk) {
         Map<String, Object> md = chunk.getMetadata();
         Object file = md.get("source_file");
-        Object index = md.get("chunk_index");   // Pinecone may return numbers as Double (3.0)
+        Object index = md.get("chunk_index");
         Object total = md.get("chunk_total");
-        String header = "[Source: " + (file == null ? "document" : file);
+        String header = "[" + number + "] " + (file == null ? "document" : file);
         if (index instanceof Number i && total instanceof Number t) {
             header += " | chunk " + i.intValue() + " of " + t.intValue();
         }
-        return header + "]\n" + chunk.getText();
+        return header;
+    }
+
+    private static String excerpt(String text) {
+        if (text == null) {
+            return "";
+        }
+        String t = text.replaceAll("\\s+", " ").trim();
+        return t.length() > 220 ? t.substring(0, 220) + "..." : t;
     }
 }

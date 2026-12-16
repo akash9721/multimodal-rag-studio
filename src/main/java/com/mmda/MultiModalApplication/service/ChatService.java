@@ -1,6 +1,8 @@
 package com.mmda.MultiModalApplication.service;
 
+import com.mmda.MultiModalApplication.dto.ChatChunk;
 import com.mmda.MultiModalApplication.dto.DocumentInfo;
+import com.mmda.MultiModalApplication.dto.SourceInfo;
 import com.mmda.MultiModalApplication.ingestion.DocumentLoader;
 import com.mmda.MultiModalApplication.llm.LlmClient;
 import com.mmda.MultiModalApplication.retrieval.Retriever;
@@ -45,8 +47,9 @@ public class ChatService {
         this.retriever = retriever;
     }
 
-    /** Everything the model needs for one turn. */
-    private record Prepared(String text, Resource image, MimeType mimeType, String documentContext) {
+    /** Everything the model needs for one turn (sources = the passages shown under the answer). */
+    private record Prepared(String text, Resource image, MimeType mimeType, String documentContext,
+                            List<SourceInfo> sources) {
     }
 
     public String chat(String conversationId, String message, byte[] file, String contentType, String filename) {
@@ -54,10 +57,19 @@ public class ChatService {
         return llmClient.generate(conversationId, p.text(), p.image(), p.mimeType(), p.documentContext());
     }
 
-    public Flux<String> chatStream(String conversationId, String message, byte[] file, String contentType,
-                                   String filename) {
+    /**
+     * Streaming answer. When documents were searched, the FIRST event carries the sources,
+     * then the answer text follows piece by piece.
+     */
+    public Flux<ChatChunk> chatStream(String conversationId, String message, byte[] file, String contentType,
+                                      String filename) {
         Prepared p = prepare(conversationId, message, file, contentType, filename);
-        return llmClient.stream(conversationId, p.text(), p.image(), p.mimeType(), p.documentContext());
+        Flux<ChatChunk> tokens = llmClient
+                .stream(conversationId, p.text(), p.image(), p.mimeType(), p.documentContext())
+                .map(ChatChunk::text);
+        return p.sources().isEmpty()
+                ? tokens
+                : Flux.concat(Flux.just(ChatChunk.ofSources(p.sources())), tokens);
     }
 
     public List<DocumentInfo> listDocuments(String conversationId) {
@@ -97,6 +109,6 @@ public class ChatService {
         List<Document> chunks = retriever.retrieve(conversationId, message);
         String documentContext = chunks.isEmpty() ? null : Helpers.formatContext(chunks);
 
-        return new Prepared(message, image, mimeType, documentContext);
+        return new Prepared(message, image, mimeType, documentContext, Helpers.toSources(chunks));
     }
 }

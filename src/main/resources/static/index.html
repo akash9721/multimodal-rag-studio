@@ -111,6 +111,13 @@ textarea::placeholder{color:var(--muted)}
 .docbar[hidden]{display:none}
 .docchip,.filechip{border:1px solid var(--line);border-radius:999px;padding:2px 10px;color:var(--ink);background:var(--bg);max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .filechip{display:inline-block;border-radius:10px;padding:5px 10px;margin-bottom:8px;font-size:.85rem;background:var(--panel)}
+.cite{font-size:.7em;vertical-align:super;color:var(--accent);font-weight:700;padding:0 1px}
+.sources{margin-top:8px;font-family:"Bricolage Grotesque",system-ui,sans-serif;font-size:.82rem;color:var(--muted)}
+.sources summary{cursor:pointer}
+.src-list{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.src{border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--bg)}
+.src b{color:var(--ink);font-weight:600}
+.src p{margin:4px 0 0;font-size:.8rem;overflow-wrap:anywhere}
 @media (max-width:600px){
   .app{padding:0}.shell{border-radius:0;border:0}
   header{padding:12px}.btn span{display:none}
@@ -194,7 +201,8 @@ textarea::placeholder{color:var(--muted)}
     return esc(s)
       .replace(/`([^`]+)`/g,"<code>$1</code>")
       .replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>")
-      .replace(/(^|[^*])\*([^*\n]+)\*/g,"$1<em>$2</em>");
+      .replace(/(^|[^*])\*([^*\n]+)\*/g,"$1<em>$2</em>")
+      .replace(/\[(\d{1,2})\]/g,'<sup class="cite">[$1]</sup>');
   }
   function cells(l){ return l.trim().replace(/^\||\|$/g,"").split("|").map(function(c){ return c.trim(); }); }
   function md(src){
@@ -269,6 +277,30 @@ textarea::placeholder{color:var(--muted)}
     });
     log.appendChild(d); scrollDown();
   }
+  /* ---------- sources under an answer ---------- */
+  function renderSources(bubble, text, sources){
+    if(!sources || !sources.length) return;
+    var cited={};
+    (text.match(/\[(\d{1,2})\]/g) || []).forEach(function(m){ cited[parseInt(m.slice(1,-1),10)]=true; });
+    var used=sources.filter(function(s){ return cited[s.number]; });
+    var shown=used.length ? used : sources;
+    var names={};
+    shown.forEach(function(s){ (names[s.file]=names[s.file]||[]).push(s.chunk); });
+    var det=document.createElement("details"); det.className="sources";
+    var sum=document.createElement("summary");
+    sum.textContent=(used.length ? "Sources: " : "Passages searched, none cited in the answer: ")
+      + Object.keys(names).map(function(f){ return f+" (chunk "+names[f].join(", ")+")"; }).join(" \u00B7 ");
+    det.appendChild(sum);
+    var list=document.createElement("div"); list.className="src-list";
+    shown.forEach(function(s){
+      var box=document.createElement("div"); box.className="src";
+      var head=document.createElement("b"); head.textContent="["+s.number+"] "+s.file+" \u00B7 chunk "+s.chunk+" of "+s.total;
+      var body=document.createElement("p"); body.textContent=s.excerpt;
+      box.appendChild(head); box.appendChild(body); list.appendChild(box);
+    });
+    det.appendChild(list); bubble.appendChild(det);
+  }
+
   function streamBot(){
     var d=document.createElement("div"); d.className="msg bot";
     d.innerHTML='<div class="avatar">'+icon("i-spark")+'</div><div class="bubble"><div class="content"></div></div>';
@@ -283,9 +315,10 @@ textarea::placeholder{color:var(--muted)}
     }
     return {
       update:function(t){ latest=t; if(!raf) raf=requestAnimationFrame(paint); },
-      finish:function(t){
+      finish:function(t, sources){
         if(raf){ cancelAnimationFrame(raf); raf=null; }
         latest=t; paint();
+        renderSources(d.querySelector(".bubble"), t, sources);
         d.querySelector(".bubble").insertAdjacentHTML("beforeend",
           '<div class="tools"><button class="tool" type="button">'+icon("i-copy")+'Copy</button></div>');
         d.querySelector(".tool").addEventListener("click", function(ev){
@@ -366,7 +399,7 @@ textarea::placeholder{color:var(--muted)}
     if(f) fd.append("file", f);
 
     var ctl=new AbortController(); var to=setTimeout(function(){ ctl.abort(); }, 170000);
-    var bot=null, full="";
+    var bot=null, full="", srcs=[];
 
     // one Server-Sent Event looks like:  data:{"content":"Hello","error":null}
     function onEvent(raw){
@@ -375,6 +408,7 @@ textarea::placeholder{color:var(--muted)}
       if(!payload.length) return;
       var obj; try{ obj=JSON.parse(payload.join("\n")); }catch(e){ return; }
       if(obj.error) throw new Error(obj.error);
+      if(obj.sources && obj.sources.length){ srcs=obj.sources; }
       if(obj.content){
         if(!bot){ removeTyping(); bot=streamBot(); }
         full+=obj.content; bot.update(full);
@@ -401,10 +435,10 @@ textarea::placeholder{color:var(--muted)}
       return pump();
     }).then(function(){
       removeTyping();
-      if(bot) bot.finish(full); else addBot("I did not get a reply. Try asking again.");
+      if(bot) bot.finish(full, srcs); else addBot("I did not get a reply. Try asking again.");
     }).catch(function(err){
       removeTyping();
-      if(bot) bot.finish(full);
+      if(bot) bot.finish(full, srcs);
       addError(err.name==="AbortError" ? "The model took too long to answer." :
                (err.message==="Failed to fetch" ? "Cannot reach the server. Check that the app is running." : err.message));
     }).finally(function(){ clearTimeout(to); setBusy(false); input.focus(); refreshDocs(); });

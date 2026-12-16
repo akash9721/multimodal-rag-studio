@@ -57,7 +57,6 @@ public class ChatController {
         final String name = nameOf(upload);
 
         return Flux.defer(() -> chatService.chatStream(conversationId, message, bytes, type, name))
-                .map(ChatChunk::text)
                 .onErrorResume(ex -> {
                     if (ex instanceof IllegalArgumentException) {
                         return Flux.just(ChatChunk.error(ex.getMessage()));
