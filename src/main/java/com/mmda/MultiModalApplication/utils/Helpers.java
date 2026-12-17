@@ -102,6 +102,6 @@ public final class Helpers {
             return "";
         }
         String t = text.replaceAll("\\s+", " ").trim();
-        return t.length() > 220 ? t.substring(0, 220) + "..." : t;
+        return t.length() > 1500 ? t.substring(0, 1500) + "..." : t;
     }
 }

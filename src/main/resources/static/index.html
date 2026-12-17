@@ -117,7 +117,8 @@ textarea::placeholder{color:var(--muted)}
 .src-list{display:flex;flex-direction:column;gap:6px;margin-top:6px}
 .src{border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--bg)}
 .src b{color:var(--ink);font-weight:600}
-.src p{margin:4px 0 0;font-size:.8rem;overflow-wrap:anywhere}
+.src p{margin:4px 0 0;font-size:.8rem;overflow-wrap:anywhere;max-height:150px;overflow:auto}
+.src mark{background:rgba(255,213,79,.35);color:inherit;border-radius:3px;padding:0 2px}
 @media (max-width:600px){
   .app{padding:0}.shell{border-radius:0;border:0}
   header{padding:12px}.btn span{display:none}
@@ -277,25 +278,49 @@ textarea::placeholder{color:var(--muted)}
     });
     log.appendChild(d); scrollDown();
   }
-  /* ---------- sources under an answer ---------- */
+  /* the passage text; the sentence or bullet that best matches the question is highlighted */
+  function passage(text){
+    var p=document.createElement("p");
+    var q=((lastReq && lastReq.text) || "").toLowerCase();
+    var stop=["the","and","can","what","how","for","are","you","this","that","with","does","have","from","your","any"];
+    var words=(q.match(/[a-z0-9]{3,}/g) || []).filter(function(w){ return stop.indexOf(w)<0; });
+    var pieces=text.split(/(?<=[.!?])\s+|\s*\u2022\s*/);
+    var df={};
+    words.forEach(function(w){ df[w]=pieces.filter(function(x){ return x.toLowerCase().indexOf(w)>=0; }).length; });
+    var best=-1, bestScore=0;
+    pieces.forEach(function(x,i){
+      var score=0;
+      words.forEach(function(w){ if(df[w]>0 && x.toLowerCase().indexOf(w)>=0) score+=1/df[w]; });   // rare words count more
+      if(score>bestScore){ bestScore=score; best=i; }
+    });
+    pieces.forEach(function(x,i){
+      if(!x) return;
+      var node=document.createElement(i===best ? "mark" : "span");
+      node.textContent=x+" ";
+      p.appendChild(node);
+    });
+    return p;
+  }
+
+/* ---------- sources under an answer ---------- */
   function renderSources(bubble, text, sources){
     if(!sources || !sources.length) return;
     var cited={};
     (text.match(/\[(\d{1,2})\]/g) || []).forEach(function(m){ cited[parseInt(m.slice(1,-1),10)]=true; });
     var used=sources.filter(function(s){ return cited[s.number]; });
-    var shown=used.length ? used : sources;
+    if(!used.length) return; // Hide sources bar for general knowledge, live tools, and out-of-doc refusals
     var names={};
-    shown.forEach(function(s){ (names[s.file]=names[s.file]||[]).push(s.chunk); });
+    used.forEach(function(s){ (names[s.file]=names[s.file]||[]).push(s.chunk); });
     var det=document.createElement("details"); det.className="sources";
     var sum=document.createElement("summary");
-    sum.textContent=(used.length ? "Sources: " : "Passages searched, none cited in the answer: ")
+    sum.textContent="Sources: "
       + Object.keys(names).map(function(f){ return f+" (chunk "+names[f].join(", ")+")"; }).join(" \u00B7 ");
     det.appendChild(sum);
     var list=document.createElement("div"); list.className="src-list";
-    shown.forEach(function(s){
+    used.forEach(function(s){
       var box=document.createElement("div"); box.className="src";
       var head=document.createElement("b"); head.textContent="["+s.number+"] "+s.file+" \u00B7 chunk "+s.chunk+" of "+s.total;
-      var body=document.createElement("p"); body.textContent=s.excerpt;
+      var body=passage(s.excerpt);
       box.appendChild(head); box.appendChild(body); list.appendChild(box);
     });
     det.appendChild(list); bubble.appendChild(det);

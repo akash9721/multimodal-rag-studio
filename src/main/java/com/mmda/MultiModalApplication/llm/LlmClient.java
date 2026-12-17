@@ -63,17 +63,13 @@ public class LlmClient {
                                                           MimeType mimeType, String documentContext) {
         ChatClient.ChatClientRequestSpec spec = chatClient.prompt();
 
-        // Document excerpts go into the SYSTEM prompt for this request only.
-        // System messages are not saved in chat memory, so old excerpts never pile up.
         if (documentContext != null && !documentContext.isBlank()) {
             spec = spec.system(s -> s.text(promptTemplates.getDocumentSystemPrompt())
                     .param("documentContext", documentContext));
-        } else {
-            // Live tools only when no uploaded document is being queried.
-            // The system prompt is built per request, so the date and time are always fresh.
-            spec = spec.system(promptTemplates.getSystemPrompt() + promptTemplates.getToolRules())
-                    .tools(webSearchTool, weatherTool);
         }
+
+        // Always register live tools so real-time queries work alongside uploaded documents
+        spec = spec.tools(webSearchTool, weatherTool);
 
         return spec
                 .user(u -> {
@@ -84,4 +80,5 @@ public class LlmClient {
                 })
                 .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, conversationId));
     }
+
 }
