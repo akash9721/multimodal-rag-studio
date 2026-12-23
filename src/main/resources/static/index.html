@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<script>/* CHANGE: apply the saved light/dark choice before the page is drawn, so there is no colour flash */
+try{var t=localStorage.getItem("lumen-theme"); if(t) document.documentElement.setAttribute("data-theme", t);}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Lumen – Ask with text or pictures</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔆</text></svg>">
@@ -126,6 +128,146 @@ textarea::placeholder{color:var(--muted)}
   .bubble img.attached{max-width:100%}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* ======================================================================
+   FULL-SCREEN LAYOUT  (layout only - no logic changed)
+   The chat fills the whole window like ChatGPT / Claude. Text stays in a centred
+   reading column so lines do not get too long on big monitors.
+   --col = width of that column. Use 100% for text from edge to edge.
+   ====================================================================== */
+:root{ --col: 960px; }
+
+html,body{height:100%;overflow:hidden}
+body{height:100vh;height:100dvh}                     /* dvh = follows the real visible height on phones */
+
+.app{max-width:none;margin:0;padding:0;height:100%}  /* remove the centred 880px box and its outer margin */
+.shell{border:0;border-radius:0;box-shadow:none}     /* remove the floating card look */
+
+header{padding:12px clamp(12px,3vw,24px)}            /* logo on the left, Clear chat on the right, full width */
+
+/* the docs bar, messages and input share the same centred column */
+.docbar{padding:8px max(16px, calc((100% - var(--col)) / 2))}
+#log{padding:24px max(16px, calc((100% - var(--col)) / 2))}
+.composer{padding:12px max(12px, calc((100% - var(--col)) / 2)) 14px}
+
+.bot .bubble{max-width:100%}                         /* answers, tables and code use the full column */
+#log,.src p{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+
+@media (min-width:1400px){
+  :root{ --col: 1040px; }                            /* a little wider on very large screens */
+  .bot .bubble{font-size:1.06rem}
+}
+
+/* ======================================================================
+   CHANGE (UI polish). One calm composer, round buttons, code blocks, drop overlay.
+   ====================================================================== */
+
+/* CHANGE: the text area has no outline or box of its own. Focus is shown once, on the outer
+   composer, so keyboard users still see where they are but there is no "box inside a box". */
+textarea:focus,textarea:focus-visible{outline:none;box-shadow:none}
+.composer{position:relative;border-top:0;padding-top:10px}
+.row{gap:6px;padding:8px 8px 8px 12px;border-radius:28px;background:var(--bg);
+     box-shadow:0 2px 14px rgba(0,0,0,.10);transition:border-color .2s,box-shadow .2s}
+.row:focus-within{border-color:color-mix(in srgb,var(--accent) 60%,var(--line));
+     box-shadow:0 2px 14px rgba(0,0,0,.10),0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent)}
+textarea{padding:10px 6px;font-size:1rem}
+.icon{border-radius:50%}
+/* CHANGE: the input, the attachment preview and the hint share one centred width (like ChatGPT / Claude) */
+.composer .row,.composer .preview,.composer .hint{max-width:860px;margin-left:auto;margin-right:auto}
+.hint{opacity:.85}
+
+/* CHANGE: while an answer is being written the send button becomes a Stop button */
+.send.stop{background:var(--ink);color:var(--bg)}
+.send.stop svg{width:18px;height:18px}
+
+/* CHANGE: small round "jump to latest" button above the composer */
+.jump{position:absolute;top:-48px;left:50%;transform:translateX(-50%);width:36px;height:36px;border-radius:50%;
+      border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;display:grid;place-items:center;
+      box-shadow:0 4px 14px rgba(0,0,0,.22)}
+.jump[hidden]{display:none}
+.jump svg{width:18px;height:18px}
+
+/* CHANGE: answer time and Regenerate in the action row under an answer */
+.tool-note{font-size:.78rem;color:var(--muted);padding:4px 6px;font-family:"Bricolage Grotesque",system-ui,sans-serif}
+
+/* CHANGE: code blocks have a header bar (language + Copy) */
+.codewrap{margin:.7em 0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--code)}
+.codebar{display:flex;justify-content:space-between;align-items:center;padding:4px 10px;border-bottom:1px solid var(--line);
+         font:600 .75rem "Bricolage Grotesque",system-ui,sans-serif;color:var(--muted)}
+.copycode{border:0;background:transparent;color:var(--muted);cursor:pointer;font:inherit;padding:2px 6px;border-radius:6px}
+.copycode:hover{background:var(--bg);color:var(--ink)}
+.bot .bubble .codewrap pre{margin:0;border-radius:0;background:transparent}
+
+/* CHANGE: dropping a file anywhere on the page shows a clear "Drop to attach" area */
+body.dragging::after{content:"Drop to attach an image or document";position:fixed;inset:12px;display:grid;place-items:center;
+  border:2px dashed var(--accent);border-radius:20px;background:color-mix(in srgb,var(--bg) 85%,transparent);color:var(--ink);
+  font:600 1.15rem "Bricolage Grotesque",system-ui,sans-serif;z-index:50;pointer-events:none}
+
+.chips{max-width:680px}
+
+/* ======================================================================
+   CHANGE (sidebar + message actions)
+   ====================================================================== */
+
+/* CHANGE: layout is now [sidebar | chat]. On desktop the sidebar slides open/closed; on phones it is a drawer over the chat. */
+.app{flex-direction:row}
+.shell{min-width:0}
+.side{flex:none;width:0;overflow:hidden;display:flex;flex-direction:column;background:var(--bg);transition:width .22s ease}
+.sb-open .side{width:288px;border-right:1px solid var(--line)}
+.side>*{min-width:288px}                         /* keeps the inside from re-wrapping while the width animates */
+.scrim{display:none}
+.side-top{padding:12px 12px 6px}
+.newchat{width:100%;display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:transparent;color:var(--ink);
+  border-radius:12px;padding:10px 12px;cursor:pointer;font:inherit;font-weight:600;transition:background .15s,border-color .15s}
+.newchat:hover{background:var(--panel);border-color:var(--muted)}
+.newchat svg{width:16px;height:16px}
+.side-search{position:relative;padding:6px 12px}
+.side-search svg{position:absolute;left:24px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--muted);pointer-events:none}
+.side-search input{width:100%;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:10px;
+  padding:8px 10px 8px 34px;font:inherit;font-size:.9rem;outline:none}
+.side-search input:focus{border-color:color-mix(in srgb,var(--accent) 60%,var(--line))}
+.chat-list{flex:1;overflow:auto;padding:4px 8px 12px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.grp{font-size:.7rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:14px 10px 6px}
+.chat-item{display:flex;align-items:center;border-radius:10px}
+.chat-item:hover,.chat-item.active{background:var(--panel)}
+.chat-item.active{box-shadow:inset 3px 0 0 var(--accent)}          /* accent bar marks the open chat */
+.chat-open{flex:1;min-width:0;text-align:left;border:0;background:transparent;color:var(--ink);padding:9px 10px;cursor:pointer;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:inherit;font-size:.92rem}
+.mini{border:0;background:transparent;color:var(--muted);width:30px;height:30px;border-radius:8px;cursor:pointer;display:grid;place-items:center;opacity:0;flex:none}
+.mini svg{width:15px;height:15px}
+.chat-item:hover .mini,.chat-item:focus-within .mini{opacity:1}
+.mini:hover{background:var(--bg);color:var(--ink)}
+.mini.confirm{width:auto;padding:0 9px;background:var(--danger);color:#fff;font:600 .75rem "Bricolage Grotesque",system-ui,sans-serif;opacity:1}
+.rename-input{flex:1;min-width:0;margin:3px 4px;border:1px solid var(--accent);border-radius:8px;padding:6px 8px;background:var(--bg);color:var(--ink);font:inherit;font-size:.9rem;outline:none}
+.empty-list{margin:0;padding:14px 10px;color:var(--muted);font-size:.85rem}
+.side-foot{margin:0;padding:10px 14px;font-size:.74rem;color:var(--muted);border-top:1px solid var(--line)}
+@media (hover:none){ .mini{opacity:.85} }                           /* touch screens have no hover, so icons stay visible */
+
+@media (max-width:900px){
+  .side{position:fixed;z-index:60;top:0;bottom:0;left:0;width:min(86vw,320px);transform:translateX(-100%);
+    transition:transform .25s ease;box-shadow:0 0 40px rgba(0,0,0,.45);padding-top:env(safe-area-inset-top,0)}
+  .sb-open .side{width:min(86vw,320px);transform:none}
+  .side>*{min-width:0}
+  .sb-open .scrim{display:block;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:55}
+}
+
+/* CHANGE: Copy / Edit / Regenerate under YOUR message. Hover shows them on desktop, touch screens always show them. */
+.msg.user{flex-direction:column;align-items:flex-end;justify-content:flex-start;gap:2px}
+.uactions{display:flex;gap:2px;opacity:0;transition:opacity .15s}
+.uactions[hidden]{display:none}
+.msg.user:hover .uactions,.uactions:focus-within{opacity:1}
+@media (hover:none){ .uactions{opacity:1} }
+.uact{width:34px;height:34px;border:0;background:transparent;color:var(--muted);border-radius:8px;cursor:pointer;display:grid;place-items:center}
+.uact:hover{background:var(--bg);color:var(--ink)}
+.uact svg{width:17px;height:17px}
+.busy .last-only{opacity:.35;pointer-events:none}                  /* no edit/regenerate while an answer is being written */
+.bubble.editing{width:min(100%,680px)}
+.edit-area{width:100%;resize:none;border:1px solid color-mix(in srgb,var(--accent) 55%,var(--line));background:var(--bg);color:var(--ink);
+  border-radius:12px;padding:10px 12px;font:inherit;line-height:1.5;min-height:64px;max-height:260px;outline:none}
+.edit-bar{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
+.edit-bar button{border-radius:999px;padding:7px 16px;font:inherit;font-size:.9rem;cursor:pointer}
+.edit-cancel{border:1px solid var(--line);background:transparent;color:var(--ink)}
+.edit-send{border:0;background:var(--accent);color:var(--accent-ink);font-weight:600}
 </style>
 </head>
 <body>
@@ -136,14 +278,36 @@ textarea::placeholder{color:var(--muted)}
   <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></symbol>
   <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
   <symbol id="i-retry" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8"/><path d="M3 3v5h5"/></symbol>
 </svg>
 
 <div class="app">
+  <!-- CHANGE: sidebar with chat history (a slide-over drawer on phones) -->
+  <div class="scrim" id="scrim"></div>
+  <aside class="side" id="side" aria-label="Chats">
+    <div class="side-top">
+      <button class="newchat" id="newchat" type="button"><svg><use href="#i-plus"/></svg><span>New chat</span></button>
+    </div>
+    <div class="side-search">
+      <svg><use href="#i-search"/></svg>
+      <input id="chatSearch" type="search" placeholder="Search chats" aria-label="Search chats" autocomplete="off">
+    </div>
+    <nav class="chat-list" id="chatList" aria-label="Chat history"></nav>
+    <p class="side-foot">Chats are saved in this browser only.</p>
+  </aside>
   <div class="shell">
     <header>
+      <!-- CHANGE: show / hide the sidebar (opens the drawer on phones) -->
+      <button class="btn" id="menu" type="button" title="Show or hide the chat list" aria-label="Show or hide the chat list" aria-expanded="true"><svg><use href="#i-menu"/></svg></button>
       <div class="logo"><svg width="22" height="22"><use href="#i-spark"/></svg></div>
       <div class="title"><h1>Lumen</h1><p>Ask with words, pictures or documents</p></div>
+      <!-- CHANGE: light / dark switch -->
+      <button class="btn" id="theme" type="button" title="Switch light or dark theme" aria-label="Switch light or dark theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg></button>
       <button class="btn" id="clear" type="button" title="Start a new conversation"><svg><use href="#i-trash"/></svg><span>Clear chat</span></button>
     </header>
 
@@ -151,6 +315,8 @@ textarea::placeholder{color:var(--muted)}
     <div id="log" aria-live="polite"></div>
 
     <div class="composer">
+      <!-- CHANGE: jump to the latest message (shown only after you scroll up) -->
+      <button class="jump" id="jump" type="button" aria-label="Jump to latest message" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
       <div class="preview" id="preview">
         <img id="pimg" alt="Selected image preview">
         <span id="pname"></span>
@@ -162,7 +328,7 @@ textarea::placeholder{color:var(--muted)}
         <textarea id="input" rows="1" placeholder="Ask a question, or drop an image or document here" aria-label="Message"></textarea>
         <button class="icon send" id="send" type="button" aria-label="Send message" disabled><svg><use href="#i-send"/></svg></button>
       </div>
-      <p class="hint">Enter to send · Shift+Enter for a new line · drop or paste an image · uploaded documents stay available until you clear the chat</p>
+      <p class="hint">Enter to send · Shift+Enter for a new line · Esc to stop · Ctrl+K for a new chat</p>
     </div>
   </div>
 </div>
@@ -180,7 +346,7 @@ textarea::placeholder{color:var(--muted)}
   var $ = function(id){ return document.getElementById(id); };
   var log=$("log"), input=$("input"), sendBtn=$("send"), fileIn=$("file"), row=$("row");
   var preview=$("preview"), pimg=$("pimg"), pname=$("pname");
-  var file=null, busy=false, lastReq=null;
+  var file=null, busy=false, lastReq=null, currentCtl=null, userStopped=false;   /* CHANGE: currentCtl + userStopped let the Stop button cancel the running request */
 
   var cid = null;
   try { cid = localStorage.getItem("lumen-cid"); } catch(e){}
@@ -213,7 +379,10 @@ textarea::placeholder{color:var(--muted)}
       if(/^```/.test(l)){
         var buf=[]; i++;
         while(i<L.length && !/^```/.test(L[i])){ buf.push(L[i]); i++; }
-        i++; out.push("<pre><code>"+esc(buf.join("\n"))+"</code></pre>"); continue;
+        i++;
+        /* CHANGE: wrap the code in a box with the language name and a Copy button (the click is handled once, further below) */
+        var lang=l.replace(/^```/,"").trim();
+        out.push('<div class="codewrap"><div class="codebar"><span>'+esc(lang||"code")+'</span><button class="copycode" type="button">Copy</button></div><pre><code>'+esc(buf.join("\\n"))+'</code></pre></div>'); continue;
       }
       if(/^\s*\|.*\|\s*$/.test(l) && i+1<L.length && /^\s*\|?\s*:?-{2,}[\s:\-|]*$/.test(L[i+1])){
         var h=cells(l), t='<div class="tablewrap"><table><thead><tr>'+h.map(function(c){return "<th>"+inline(c)+"</th>";}).join("")+"</tr></thead><tbody>";
@@ -253,6 +422,8 @@ textarea::placeholder{color:var(--muted)}
         '<button class="chip" data-t="What is wrong in this error screenshot, and how do I fix it?" data-img="1">Debug an error</button>'+
         '<button class="chip" data-t="Describe what you see in this picture" data-img="1">Describe a photo</button>'+
         '<button class="chip" data-t="Summarise this document in 5 bullet points" data-img="1">Summarise a document</button>'+
+        '<button class="chip" data-t="What are the top news headlines in India today?">Live news</button>'+
+        '<button class="chip" data-t="What is the weather in Delhi right now?">Weather now</button>'+
       '</div></div>';
   }
   function clearEmpty(){ var e=$("empty"); if(e) e.remove(); }
@@ -261,10 +432,14 @@ textarea::placeholder{color:var(--muted)}
     clearEmpty();
     var d=document.createElement("div"); d.className="msg user";
     var b=document.createElement("div"); b.className="bubble";
-    if(f && isImage(f)){ var im=document.createElement("img"); im.className="attached"; im.alt="Image you sent"; im.src=URL.createObjectURL(f); b.appendChild(im); }
+    if(f && f instanceof Blob && isImage(f)){ var im=document.createElement("img"); im.className="attached"; im.alt="Image you sent"; im.src=URL.createObjectURL(f); b.appendChild(im); }
     else if(f){ var chip=document.createElement("div"); chip.className="filechip"; chip.textContent="\uD83D\uDCC4 "+f.name; b.appendChild(chip); }
     var p=document.createElement("p"); p.textContent=text; b.appendChild(p);
-    d.appendChild(b); log.appendChild(d); scrollDown();
+    d.appendChild(b);
+    /* CHANGE: Copy / Edit / Regenerate row under your message; only the newest message keeps Edit and Regenerate */
+    document.querySelectorAll(".last-only").forEach(function(x){ x.remove(); });
+    d.appendChild(userActions(d));
+    log.appendChild(d); scrollDown();
   }
   function addBot(text){
     var d=document.createElement("div"); d.className="msg bot";
@@ -340,12 +515,14 @@ textarea::placeholder{color:var(--muted)}
     }
     return {
       update:function(t){ latest=t; if(!raf) raf=requestAnimationFrame(paint); },
-      finish:function(t, sources){
+      finish:function(t, sources, secs){
         if(raf){ cancelAnimationFrame(raf); raf=null; }
         latest=t; paint();
         renderSources(d.querySelector(".bubble"), t, sources);
+/* CHANGE: the row under an answer is only Copy and how long the answer took (Regenerate moved under your message) */
         d.querySelector(".bubble").insertAdjacentHTML("beforeend",
-          '<div class="tools"><button class="tool" type="button">'+icon("i-copy")+'Copy</button></div>');
+          '<div class="tools"><button class="tool" type="button">'+icon("i-copy")+'Copy</button>'
+          +(secs ? '<span class="tool-note">'+secs+' s</span>' : '')+'</div>');
         d.querySelector(".tool").addEventListener("click", function(ev){
           var btn=ev.currentTarget;
           (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function(){
@@ -389,8 +566,18 @@ textarea::placeholder{color:var(--muted)}
     log.appendChild(d); scrollDown();
   }
 
-  function setBusy(v){ busy=v; refresh(); }
-  function refresh(){ sendBtn.disabled = busy || (!input.value.trim()); }
+  function setBusy(v){ busy=v; document.body.classList.toggle("busy", v); refresh(); }   /* CHANGE: body.busy disables Edit and Regenerate */
+  /* CHANGE: while an answer is being written the send button turns into a Stop button (and back afterwards) */
+  function refresh(){
+    if(sendBtn.classList.contains("stop") !== busy){
+      sendBtn.classList.toggle("stop", busy);
+      sendBtn.innerHTML = busy ? '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor"/></svg>' : icon("i-send");
+      sendBtn.setAttribute("aria-label", busy ? "Stop generating" : "Send message");
+    }
+    sendBtn.disabled = busy ? false : !input.value.trim();
+  }
+  /* CHANGE: cancels the running request; the partly written answer stays on screen */
+  function stopGenerating(){ if(currentCtl){ userStopped=true; currentCtl.abort(); } }
 
   function grow(){ input.style.height="auto"; input.style.height=Math.min(input.scrollHeight,180)+"px"; }
 
@@ -415,7 +602,7 @@ textarea::placeholder{color:var(--muted)}
   }
   function request(text, f, isRetry){
     lastReq={text:text,file:f};
-    if(!isRetry) addUser(text,f);
+    if(!isRetry){ addUser(text,f); recordUser(text,f); }   /* CHANGE: the question is saved in the chat history */
     addTyping(); setBusy(true);
 
     var fd=new FormData();
@@ -424,6 +611,7 @@ textarea::placeholder{color:var(--muted)}
     if(f) fd.append("file", f);
 
     var ctl=new AbortController(); var to=setTimeout(function(){ ctl.abort(); }, 170000);
+    currentCtl=ctl; userStopped=false; var t0=Date.now();   /* CHANGE: for the Stop button and the answer time */
     var bot=null, full="", srcs=[];
 
     // one Server-Sent Event looks like:  data:{"content":"Hello","error":null}
@@ -460,10 +648,13 @@ textarea::placeholder{color:var(--muted)}
       return pump();
     }).then(function(){
       removeTyping();
-      if(bot) bot.finish(full, srcs); else addBot("I did not get a reply. Try asking again.");
+      var secs=((Date.now()-t0)/1000).toFixed(1);
+      if(bot){ bot.finish(full, srcs, secs); recordBot(full, srcs, secs); }   /* CHANGE: the answer is saved too */
+      else addBot("I did not get a reply. Try asking again.");
     }).catch(function(err){
       removeTyping();
-      if(bot) bot.finish(full, srcs);
+      if(bot){ var secs2=((Date.now()-t0)/1000).toFixed(1); bot.finish(full, srcs, secs2); recordBot(full, srcs, secs2); }   /* CHANGE: a partly written answer is saved as well */
+      if(err.name==="AbortError" && userStopped) return;   /* CHANGE: the user pressed Stop - keep the partial answer, show no error */
       addError(err.name==="AbortError" ? "The model took too long to answer." :
                (err.message==="Failed to fetch" ? "Cannot reach the server. Check that the app is running." : err.message));
     }).finally(function(){ clearTimeout(to); setBusy(false); input.focus(); refreshDocs(); });
@@ -472,7 +663,7 @@ textarea::placeholder{color:var(--muted)}
   /* ---------- events ---------- */
   input.addEventListener("input", function(){ grow(); refresh(); });
   input.addEventListener("keydown", function(e){ if(e.key==="Enter" && !e.shiftKey && !e.isComposing){ e.preventDefault(); send(); } });
-  sendBtn.addEventListener("click", send);
+  sendBtn.addEventListener("click", function(){ if(busy){ stopGenerating(); } else { send(); } });   /* CHANGE: the button stops while busy */
   $("attach").addEventListener("click", function(){ fileIn.click(); });
   fileIn.addEventListener("change", function(){ setFile(fileIn.files[0]); });
   $("premove").addEventListener("click", dropFile);
@@ -481,8 +672,8 @@ textarea::placeholder{color:var(--muted)}
     var items=(e.clipboardData||{}).items||[];
     for(var i=0;i<items.length;i++){ if(items[i].kind==="file" && items[i].type.indexOf("image/")===0){ setFile(items[i].getAsFile()); e.preventDefault(); return; } }
   });
-  ["dragenter","dragover"].forEach(function(n){ document.addEventListener(n,function(e){ e.preventDefault(); row.classList.add("drag"); }); });
-  ["dragleave","drop"].forEach(function(n){ document.addEventListener(n,function(e){ e.preventDefault(); if(n==="drop"||e.target===document.documentElement) row.classList.remove("drag"); }); });
+  ["dragenter","dragover"].forEach(function(n){ document.addEventListener(n,function(e){ e.preventDefault(); row.classList.add("drag"); document.body.classList.add("dragging");   /* CHANGE: show the full-window drop area */ }); });
+  ["dragleave","drop"].forEach(function(n){ document.addEventListener(n,function(e){ e.preventDefault(); if(n==="drop"||e.target===document.documentElement) { row.classList.remove("drag"); document.body.classList.remove("dragging"); } }); });
   document.addEventListener("drop", function(e){ var f=e.dataTransfer && e.dataTransfer.files[0]; if(f) setFile(f); });
 
   log.addEventListener("click", function(e){
@@ -494,10 +685,229 @@ textarea::placeholder{color:var(--muted)}
   $("clear").addEventListener("click", function(){
     if(busy) return;
     fetch(API+"/"+encodeURIComponent(cid),{method:"DELETE"}).catch(function(){});
-    cid=newCid(); lastReq=null; dropFile(); showEmpty(); renderDocs([]); input.focus();
+    /* CHANGE: Clear chat deletes this conversation (server memory + documents were removed above) and also its saved history entry */
+    chats=chats.filter(function(c){ return c.id!==cid; }); saveChats(); startNew();
   });
 
-  showEmpty(); refresh(); refreshDocs(); input.focus();
+  /* CHANGE: Copy button inside code blocks (one listener for all blocks, also works while an answer is streaming) */
+  log.addEventListener("click", function(e){
+    var b=e.target.closest(".copycode"); if(!b) return;
+    var code=b.closest(".codewrap").querySelector("code").textContent;
+    (navigator.clipboard ? navigator.clipboard.writeText(code) : Promise.reject()).then(function(){
+      b.textContent="Copied"; setTimeout(function(){ b.textContent="Copy"; },1400);
+    }).catch(function(){ b.textContent="Failed"; });
+  });
+
+  /* CHANGE: "jump to latest" button - visible only when you have scrolled away from the bottom */
+  var jump=$("jump");
+  log.addEventListener("scroll", function(){ jump.hidden = (log.scrollHeight - log.scrollTop - log.clientHeight) < 240; });
+  jump.addEventListener("click", function(){ log.scrollTo({top:log.scrollHeight, behavior:"smooth"}); });
+
+  /* CHANGE: light / dark switch. The choice is saved in the browser; before any choice the system setting is used. */
+  $("theme").addEventListener("click", function(){
+    var root=document.documentElement, now=root.getAttribute("data-theme");
+    var dark = now ? now==="dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+    var next = dark ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    try{ localStorage.setItem("lumen-theme", next); }catch(e){}
+  });
+
+  /* ====================================================================================
+     CHANGE: CHAT HISTORY + SIDEBAR
+     Every conversation is saved in this browser (localStorage). Only TEXT is stored: an image
+     is shown as its file name after a reload. The server keeps its own memory and document
+     vectors under the same conversation id, and "Clear chat" / the trash icon delete both.
+     ==================================================================================== */
+  var chats=[], cur=null;     // chats = every saved conversation, cur = the one on screen (null = a new, still empty chat)
+  try{ chats=JSON.parse(localStorage.getItem("lumen-chats")||"[]"); }catch(e){ chats=[]; }
+  if(!Array.isArray(chats)) chats=[];
+  var listEl=$("chatList"), searchEl=$("chatSearch");
+
+  function saveChats(){ try{ localStorage.setItem("lumen-chats", JSON.stringify(chats.slice(0,60))); }catch(e){} }
+  function ensureChat(){ if(!cur){ cur={id:cid,title:"New chat",updated:Date.now(),messages:[]}; chats.unshift(cur); } }
+  /* saves your question; the first question becomes the chat title */
+  function recordUser(text,f){
+    ensureChat();
+    cur.messages.push({role:"user",text:text,file:f?{name:f.name,image:isImage(f)}:null});
+    if(cur.title==="New chat") cur.title=text.replace(/\s+/g," ").slice(0,48);
+    cur.updated=Date.now(); saveChats(); renderList();
+  }
+  /* saves a finished answer with its sources and time */
+  function recordBot(text,sources,secs){
+    if(!cur) return;
+    cur.messages.push({role:"bot",text:text,sources:sources||[],secs:secs});
+    cur.updated=Date.now(); saveChats(); renderList();
+  }
+  /* used by Edit and Regenerate: forget the saved answer after the newest question (newText also replaces the question) */
+  function dropAfterLastUser(newText){
+    if(!cur) return;
+    var i=cur.messages.length-1; while(i>=0 && cur.messages[i].role!=="user") i--;
+    if(i<0) return;
+    cur.messages.length=i+1;
+    if(newText!==undefined) cur.messages[i].text=newText;
+    cur.updated=Date.now(); saveChats();
+  }
+  /* draws a saved conversation again, reusing the same functions that draw live messages */
+  function renderChat(c){
+    log.innerHTML=""; lastReq=null;
+    c.messages.forEach(function(m){
+      if(m.role==="user"){ addUser(m.text, m.file ? {name:m.file.name, type:""} : null); lastReq={text:m.text,file:null}; }
+      else { streamBot().finish(m.text, m.sources, m.secs); }
+    });
+    scrollDown();
+  }
+
+  function startNew(){ cid=newCid(); cur=null; lastReq=null; dropFile(); showEmpty(); renderDocs([]); renderList(); input.focus(); }
+  function newChatAction(){ if(busy) return; startNew(); if(isMobile()) setSide(false); }
+  function openChat(id){
+    if(busy) return;
+    var c=chats.filter(function(x){ return x.id===id; })[0]; if(!c) return;
+    cid=c.id; try{ localStorage.setItem("lumen-cid",cid); }catch(e){}
+    cur=c; dropFile(); renderChat(c); renderList(); refreshDocs();
+    if(isMobile()) setSide(false);
+    input.focus();
+  }
+  function deleteChat(id){
+    if(busy && id===cid) return;
+    fetch(API+"/"+encodeURIComponent(id),{method:"DELETE"}).catch(function(){});   // also removes the server memory and document vectors
+    chats=chats.filter(function(c){ return c.id!==id; }); saveChats();
+    if(id===cid){ startNew(); } else { renderList(); }
+  }
+
+  /* ---- the list in the sidebar: grouped by day, filtered by the search box ---- */
+  function bucket(ts){
+    var n=new Date(), start=new Date(n.getFullYear(),n.getMonth(),n.getDate()).getTime(), day=86400000;
+    return ts>=start ? "Today" : ts>=start-day ? "Yesterday" : ts>=start-7*day ? "Previous 7 days" : "Older";
+  }
+  function mini(label,svg){ var b=document.createElement("button"); b.type="button"; b.className="mini"; b.title=label; b.setAttribute("aria-label",label); b.innerHTML=svg; return b; }
+  function renameChat(c,row){
+    var inp=document.createElement("input"); inp.className="rename-input"; inp.value=c.title; inp.maxLength=60; inp.setAttribute("aria-label","Chat name");
+    row.innerHTML=""; row.appendChild(inp); inp.focus(); inp.select();
+    var done=false;
+    function finishRename(save){ if(done) return; done=true; if(save && inp.value.trim()){ c.title=inp.value.trim(); saveChats(); } renderList(); }
+    inp.addEventListener("keydown", function(e){ if(e.key==="Enter") finishRename(true); if(e.key==="Escape") finishRename(false); });
+    inp.addEventListener("blur", function(){ finishRename(true); });
+  }
+  function chatRow(c){
+    var row=document.createElement("div"); row.className="chat-item"+(c.id===cid ? " active" : "");
+    var open=document.createElement("button"); open.type="button"; open.className="chat-open"; open.textContent=c.title; open.title=c.title;
+    open.addEventListener("click", function(){ openChat(c.id); });
+    var ren=mini("Rename chat", icon("i-edit")), del=mini("Delete chat", icon("i-trash"));
+    ren.addEventListener("click", function(){ renameChat(c,row); });
+    var armed=false, timer=null;       // delete needs two clicks: the first turns the icon into "Delete?"
+    del.addEventListener("click", function(){
+      if(!armed){
+        armed=true; del.classList.add("confirm"); del.textContent="Delete?";
+        timer=setTimeout(function(){ armed=false; del.classList.remove("confirm"); del.innerHTML=icon("i-trash"); },2500);
+        return;
+      }
+      clearTimeout(timer); deleteChat(c.id);
+    });
+    row.appendChild(open); row.appendChild(ren); row.appendChild(del);
+    return row;
+  }
+  function renderList(){
+    var q=searchEl.value.trim().toLowerCase();
+    var items=chats.slice().sort(function(a,b){ return b.updated-a.updated; }).filter(function(c){
+      return !q || c.title.toLowerCase().indexOf(q)>=0 || c.messages.some(function(m){ return (m.text||"").toLowerCase().indexOf(q)>=0; });
+    });
+    listEl.innerHTML="";
+    if(!items.length){
+      var e=document.createElement("p"); e.className="empty-list";
+      e.textContent=q ? "No chats match your search." : "Your conversations will appear here.";
+      listEl.appendChild(e); return;
+    }
+    var last="";
+    items.forEach(function(c){
+      var g=bucket(c.updated);
+      if(g!==last){ var h=document.createElement("div"); h.className="grp"; h.textContent=g; listEl.appendChild(h); last=g; }
+      listEl.appendChild(chatRow(c));
+    });
+  }
+  searchEl.addEventListener("input", renderList);
+  $("newchat").addEventListener("click", newChatAction);
+
+  /* ---- open / close: slides on desktop, drawer on phones ---- */
+  var app=document.querySelector(".app"), narrow=window.matchMedia("(max-width:900px)");
+  function isMobile(){ return narrow.matches; }
+  function setSide(open){
+    app.classList.toggle("sb-open", open);
+    $("menu").setAttribute("aria-expanded", open ? "true" : "false");
+    if(!isMobile()){ try{ localStorage.setItem("lumen-side", open ? "1" : "0"); }catch(e){} }   // the desktop choice is remembered; the phone drawer always starts closed
+  }
+  function sideStart(){ var s=null; try{ s=localStorage.getItem("lumen-side"); }catch(e){} return !isMobile() && s!=="0"; }
+  $("menu").addEventListener("click", function(){ setSide(!app.classList.contains("sb-open")); });
+  $("scrim").addEventListener("click", function(){ setSide(false); });
+  setSide(sideStart());
+  if(narrow.addEventListener) narrow.addEventListener("change", function(){ setSide(sideStart()); });   // rotating a tablet or resizing the window
+
+  /* ====================================================================================
+     CHANGE: ACTIONS UNDER YOUR MESSAGE  (Copy for every message, Edit + Regenerate for the newest)
+     ==================================================================================== */
+  function userActions(msg){
+    var row=document.createElement("div"); row.className="uactions";
+    function mk(label,svg,extra,fn){
+      var b=document.createElement("button"); b.type="button"; b.className="uact"+(extra ? " "+extra : "");
+      b.title=label; b.setAttribute("aria-label",label); b.innerHTML=svg; b.addEventListener("click",fn); row.appendChild(b);
+    }
+    mk("Copy message", icon("i-copy"), "", function(ev){
+      var btn=ev.currentTarget, text=msg.querySelector(".bubble p").textContent;
+      (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function(){
+        btn.innerHTML=icon("i-check"); setTimeout(function(){ btn.innerHTML=icon("i-copy"); },1300);
+      }).catch(function(){ btn.title="Copy failed"; });
+    });
+    mk("Edit message", icon("i-edit"), "last-only", function(){ editUser(msg); });
+    mk("Regenerate answer", icon("i-retry"), "last-only", function(){ regenerate(msg); });
+    return row;
+  }
+  /* asks the same question again: the old answer is removed first (a document is not uploaded again, an image is) */
+  function regenerate(msg){
+    if(busy || !lastReq) return;
+    while(msg.nextElementSibling){ msg.nextElementSibling.remove(); }
+    dropAfterLastUser();
+    request(lastReq.text, (lastReq.file instanceof Blob && isImage(lastReq.file)) ? lastReq.file : null, true);
+  }
+  /* turns your message into a small editor; "Send" replaces the question and the old answer, then asks again */
+  function editUser(msg){
+    if(busy) return;
+    var bubble=msg.querySelector(".bubble"), p=bubble.querySelector("p"), actions=msg.querySelector(".uactions");
+    var ta=document.createElement("textarea"); ta.className="edit-area"; ta.value=p.textContent; ta.rows=2; ta.setAttribute("aria-label","Edit your message");
+    var bar=document.createElement("div"); bar.className="edit-bar";
+    var cancel=document.createElement("button"); cancel.type="button"; cancel.className="edit-cancel"; cancel.textContent="Cancel";
+    var send2=document.createElement("button"); send2.type="button"; send2.className="edit-send"; send2.textContent="Send";
+    function grow(){ ta.style.height="auto"; ta.style.height=Math.min(ta.scrollHeight,260)+"px"; }
+    function closeEditor(){ ta.remove(); bar.remove(); p.hidden=false; actions.hidden=false; bubble.classList.remove("editing"); }
+    function submit(){
+      var t=ta.value.trim(); if(!t) return;
+      closeEditor(); p.textContent=t;
+      while(msg.nextElementSibling){ msg.nextElementSibling.remove(); }
+      dropAfterLastUser(t);
+      request(t, (lastReq && lastReq.file instanceof Blob && isImage(lastReq.file)) ? lastReq.file : null, true);
+    }
+    cancel.addEventListener("click", closeEditor);
+    send2.addEventListener("click", submit);
+    ta.addEventListener("input", grow);
+    ta.addEventListener("keydown", function(e){
+      if(e.key==="Enter" && !e.shiftKey && !e.isComposing){ e.preventDefault(); submit(); }
+      if(e.key==="Escape"){ e.stopPropagation(); closeEditor(); }
+    });
+    p.hidden=true; actions.hidden=true; bubble.classList.add("editing");
+    bar.appendChild(cancel); bar.appendChild(send2); bubble.appendChild(ta); bubble.appendChild(bar);
+    grow(); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+  }
+
+  /* CHANGE: keyboard shortcuts - Esc stops the answer or closes the phone drawer, Ctrl+K new chat, Ctrl+B show/hide the sidebar */
+  document.addEventListener("keydown", function(e){
+    if(e.key==="Escape" && busy){ stopGenerating(); }
+    if(e.key==="Escape" && isMobile() && app.classList.contains("sb-open")){ setSide(false); }
+    if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==="k"){ e.preventDefault(); newChatAction(); }
+    if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==="b"){ e.preventDefault(); setSide(!app.classList.contains("sb-open")); }
+  });
+
+  /* CHANGE: when the page opens, show the saved conversation again (or the empty screen for a new chat) */
+  cur=chats.filter(function(c){ return c.id===cid; })[0] || null;
+  if(cur && cur.messages.length){ renderChat(cur); } else { cur=null; showEmpty(); }
+  renderList(); refresh(); refreshDocs(); input.focus();
 })();
 </script>
 </body>

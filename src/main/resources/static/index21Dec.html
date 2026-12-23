@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<script>/* CHANGE: apply the saved light/dark choice before the page is drawn, so there is no colour flash */
+try{var t=localStorage.getItem("lumen-theme"); if(t) document.documentElement.setAttribute("data-theme", t);}catch(e){}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lumen – Ask with text or pictures</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔆</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f3f1ec; --panel:#fffdf9; --ink:#1d2433; --muted:#6a7386; --line:#e2ddd2;
+  --accent:#0f766e; --accent-ink:#ffffff; --user:#e6f2ef; --code:#efebe2; --danger:#b4332b;
+  --shadow:0 10px 40px rgba(29,36,51,.08);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f141d; --panel:#172030; --ink:#e8ecf4; --muted:#92a0b8; --line:#26324a;
+    --accent:#5eead4; --accent-ink:#0b1f1c; --user:#1d3a3a; --code:#0f1624; --danger:#ff8f86;
+    --shadow:0 10px 40px rgba(0,0,0,.35);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f141d; --panel:#172030; --ink:#e8ecf4; --muted:#92a0b8; --line:#26324a;
+  --accent:#5eead4; --accent-ink:#0b1f1c; --user:#1d3a3a; --code:#0f1624; --danger:#ff8f86;
+  --shadow:0 10px 40px rgba(0,0,0,.35);
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:16px;line-height:1.55;
+  padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)}
+button,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.app{height:100%;max-width:880px;margin:0 auto;display:flex;flex-direction:column;padding:clamp(0px,2vw,20px)}
+.shell{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);overflow:hidden}
+
+header{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.logo{width:38px;height:38px;border-radius:11px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;flex:none}
+.title{flex:1;min-width:0}
+.title h1{margin:0;font-size:1.1rem;font-weight:700;letter-spacing:-.01em}
+.title p{margin:0;font-size:.8rem;color:var(--muted)}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:transparent;border-radius:10px;padding:7px 12px;cursor:pointer;font-size:.85rem;transition:background .15s,border-color .15s}
+.btn:hover{background:var(--bg);border-color:var(--muted)}
+.btn svg{width:16px;height:16px}
+
+#log{flex:1;min-height:0;overflow-y:auto;padding:22px 18px;scroll-behavior:smooth}
+.empty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;padding:10px}
+.empty .big{width:64px;height:64px;border-radius:20px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;margin-bottom:10px}
+.empty .big svg{width:30px;height:30px}
+.empty h2{margin:0;font-size:clamp(1.5rem,4.5vw,2.1rem);letter-spacing:-.02em}
+.empty p{margin:0;color:var(--muted);max-width:44ch}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:18px}
+.chip{border:1px solid var(--line);background:transparent;border-radius:999px;padding:8px 14px;cursor:pointer;font-size:.88rem;transition:border-color .15s,background .15s}
+.chip:hover{border-color:var(--accent);background:var(--bg)}
+
+.msg{display:flex;gap:10px;margin-bottom:18px;max-width:100%}
+.msg.user{justify-content:flex-end}
+.avatar{width:30px;height:30px;border-radius:9px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;flex:none;margin-top:2px}
+.avatar svg{width:16px;height:16px}
+.bubble{min-width:0;max-width:min(100%,680px)}
+.user .bubble{background:var(--user);border-radius:16px 16px 4px 16px;padding:10px 14px}
+.bot .bubble{font-family:"Source Serif 4",Georgia,serif;font-size:1.02rem;line-height:1.65;padding:2px 0}
+.bubble img.attached{display:block;max-width:240px;max-height:200px;border-radius:10px;margin-bottom:8px;border:1px solid var(--line);object-fit:cover}
+.user .bubble p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.bot .bubble>*:first-child{margin-top:0}
+.bot .bubble p{margin:.5em 0}
+.bot .bubble h3,.bot .bubble h4{font-family:"Bricolage Grotesque",system-ui,sans-serif;margin:1em 0 .3em;letter-spacing:-.01em}
+.bot .bubble ul,.bot .bubble ol{padding-left:1.3em;margin:.5em 0}
+.bot .bubble code{background:var(--code);padding:.1em .35em;border-radius:5px;font-size:.88em;font-family:ui-monospace,Consolas,monospace}
+.bot .bubble pre{background:var(--code);padding:12px 14px;border-radius:10px;overflow-x:auto;margin:.7em 0}
+.bot .bubble pre code{padding:0;background:none}
+.tablewrap{overflow-x:auto;margin:.7em 0;border:1px solid var(--line);border-radius:10px}
+.bot table{border-collapse:collapse;width:100%;font-family:"Bricolage Grotesque",system-ui,sans-serif;font-size:.92rem}
+.bot th,.bot td{padding:8px 12px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+.bot th{background:var(--bg);font-weight:600}
+.bot tr:last-child td{border-bottom:0}
+.tools{display:flex;gap:6px;margin-top:6px}
+.tool{border:0;background:transparent;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;gap:5px;font-size:.78rem;padding:4px 6px;border-radius:7px;font-family:"Bricolage Grotesque",system-ui,sans-serif}
+.tool:hover{background:var(--bg);color:var(--ink)}
+.tool svg{width:14px;height:14px}
+.err .bubble{font-family:"Bricolage Grotesque",system-ui,sans-serif;color:var(--danger);border:1px solid var(--danger);border-radius:12px;padding:10px 14px;font-size:.92rem}
+.err .avatar{background:var(--danger)}
+
+.dots{display:inline-flex;gap:5px;padding:10px 0}
+.dots i{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:b 1s infinite ease-in-out}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes b{0%,80%,100%{opacity:.3;transform:translateY(0)}40%{opacity:1;transform:translateY(-4px)}}
+
+.composer{padding:12px 14px 14px;border-top:1px solid var(--line)}
+.preview{display:none;align-items:center;gap:10px;margin-bottom:10px;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.preview.show{display:flex}
+.preview img{width:48px;height:48px;object-fit:cover;border-radius:8px}
+.preview span{flex:1;min-width:0;font-size:.85rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.preview button{border:0;background:transparent;cursor:pointer;padding:6px;border-radius:8px;color:var(--muted)}
+.preview button:hover{color:var(--ink);background:var(--panel)}
+.row{display:flex;align-items:flex-end;gap:8px;border:1px solid var(--line);border-radius:16px;padding:8px;background:var(--bg);transition:border-color .15s}
+.row:focus-within{border-color:var(--accent)}
+.row.drag{border-color:var(--accent);border-style:dashed}
+textarea{flex:1;min-width:0;border:0;background:transparent;resize:none;max-height:180px;padding:8px 4px;outline:none;line-height:1.45}
+textarea::placeholder{color:var(--muted)}
+.icon{flex:none;width:40px;height:40px;border-radius:12px;border:0;cursor:pointer;display:grid;place-items:center;background:transparent;color:var(--muted)}
+.icon:hover{background:var(--panel);color:var(--ink)}
+.icon svg{width:20px;height:20px}
+.send{background:var(--accent);color:var(--accent-ink)}
+.send:hover{background:var(--accent);color:var(--accent-ink);filter:brightness(1.08)}
+.send:disabled{opacity:.45;cursor:not-allowed;filter:none}
+.hint{margin:8px 4px 0;text-align:center;font-size:.76rem;color:var(--muted)}
+
+.docbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 18px;border-bottom:1px solid var(--line);font-size:.8rem;color:var(--muted)}
+.docbar[hidden]{display:none}
+.docchip,.filechip{border:1px solid var(--line);border-radius:999px;padding:2px 10px;color:var(--ink);background:var(--bg);max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.filechip{display:inline-block;border-radius:10px;padding:5px 10px;margin-bottom:8px;font-size:.85rem;background:var(--panel)}
+.cite{font-size:.7em;vertical-align:super;color:var(--accent);font-weight:700;padding:0 1px}
+.sources{margin-top:8px;font-family:"Bricolage Grotesque",system-ui,sans-serif;font-size:.82rem;color:var(--muted)}
+.sources summary{cursor:pointer}
+.src-list{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.src{border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--bg)}
+.src b{color:var(--ink);font-weight:600}
+.src p{margin:4px 0 0;font-size:.8rem;overflow-wrap:anywhere;max-height:150px;overflow:auto}
+.src mark{background:rgba(255,213,79,.35);color:inherit;border-radius:3px;padding:0 2px}
+@media (max-width:600px){
+  .app{padding:0}.shell{border-radius:0;border:0}
+  header{padding:12px}.btn span{display:none}
+  #log{padding:16px 12px}.hint{display:none}
+  .bubble img.attached{max-width:100%}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* ======================================================================
+   FULL-SCREEN LAYOUT  (layout only - no logic changed)
+   The chat fills the whole window like ChatGPT / Claude. Text stays in a centred
+   reading column so lines do not get too long on big monitors.
+   --col = width of that column. Use 100% for text from edge to edge.
+   ====================================================================== */
+:root{ --col: 960px; }
+
+html,body{height:100%;overflow:hidden}
+body{height:100vh;height:100dvh}                     /* dvh = follows the real visible height on phones */
+
+.app{max-width:none;margin:0;padding:0;height:100%}  /* remove the centred 880px box and its outer margin */
+.shell{border:0;border-radius:0;box-shadow:none}     /* remove the floating card look */
+
+header{padding:12px clamp(12px,3vw,24px)}            /* logo on the left, Clear chat on the right, full width */
+
+/* the docs bar, messages and input share the same centred column */
+.docbar{padding:8px max(16px, calc((100% - var(--col)) / 2))}
+#log{padding:24px max(16px, calc((100% - var(--col)) / 2))}
+.composer{padding:12px max(12px, calc((100% - var(--col)) / 2)) 14px}
+
+.bot .bubble{max-width:100%}                         /* answers, tables and code use the full column */
+#log,.src p{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+
+@media (min-width:1400px){
+  :root{ --col: 1040px; }                            /* a little wider on very large screens */
+  .bot .bubble{font-size:1.06rem}
+}
+
+/* ======================================================================
+   CHANGE (UI polish). One calm composer, round buttons, code blocks, drop overlay.
+   ====================================================================== */
+
+/* CHANGE: the text area has no outline or box of its own. Focus is shown once, on the outer
+   composer, so keyboard users still see where they are but there is no "box inside a box". */
+textarea:focus,textarea:focus-visible{outline:none;box-shadow:none}
+.composer{position:relative;border-top:0;padding-top:10px}
+.row{gap:6px;padding:8px 8px 8px 12px;border-radius:28px;background:var(--bg);
+     box-shadow:0 2px 14px rgba(0,0,0,.10);transition:border-color .2s,box-shadow .2s}
+.row:focus-within{border-color:color-mix(in srgb,var(--accent) 60%,var(--line));
+     box-shadow:0 2px 14px rgba(0,0,0,.10),0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent)}
+textarea{padding:10px 6px;font-size:1rem}
+.icon{border-radius:50%}
+/* CHANGE: the input, the attachment preview and the hint share one centred width (like ChatGPT / Claude) */
+.composer .row,.composer .preview,.composer .hint{max-width:860px;margin-left:auto;margin-right:auto}
+.hint{opacity:.85}
+
+/* CHANGE: while an answer is being written the send button becomes a Stop button */
+.send.stop{background:var(--ink);color:var(--bg)}
+.send.stop svg{width:18px;height:18px}
+
+/* CHANGE: small round "jump to latest" button above the composer */
+.jump{position:absolute;top:-48px;left:50%;transform:translateX(-50%);width:36px;height:36px;border-radius:50%;
+      border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;display:grid;place-items:center;
+      box-shadow:0 4px 14px rgba(0,0,0,.22)}
+.jump[hidden]{display:none}
+.jump svg{width:18px;height:18px}
+
+/* CHANGE: answer time and Regenerate in the action row under an answer */
+.tool-note{font-size:.78rem;color:var(--muted);padding:4px 6px;font-family:"Bricolage Grotesque",system-ui,sans-serif}
+
+/* CHANGE: code blocks have a header bar (language + Copy) */
+.codewrap{margin:.7em 0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--code)}
+.codebar{display:flex;justify-content:space-between;align-items:center;padding:4px 10px;border-bottom:1px solid var(--line);
+         font:600 .75rem "Bricolage Grotesque",system-ui,sans-serif;color:var(--muted)}
+.copycode{border:0;background:transparent;color:var(--muted);cursor:pointer;font:inherit;padding:2px 6px;border-radius:6px}
+.copycode:hover{background:var(--bg);color:var(--ink)}
+.bot .bubble .codewrap pre{margin:0;border-radius:0;background:transparent}
+
+/* CHANGE: dropping a file anywhere on the page shows a clear "Drop to attach" area */
+body.dragging::after{content:"Drop to attach an image or document";position:fixed;inset:12px;display:grid;place-items:center;
+  border:2px dashed var(--accent);border-radius:20px;background:color-mix(in srgb,var(--bg) 85%,transparent);color:var(--ink);
+  font:600 1.15rem "Bricolage Grotesque",system-ui,sans-serif;z-index:50;pointer-events:none}
+
+.chips{max-width:680px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 11.1l-9.2 9.2a6 6 0 01-8.5-8.5l9.2-9.2a4 4 0 015.7 5.7l-9.2 9.2a2 2 0 01-2.8-2.8l8.5-8.5"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></symbol>
+  <symbol id="i-retry" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8"/><path d="M3 3v5h5"/></symbol>
+</svg>
+
+<div class="app">
+  <div class="shell">
+    <header>
+      <div class="logo"><svg width="22" height="22"><use href="#i-spark"/></svg></div>
+      <div class="title"><h1>Lumen</h1><p>Ask with words, pictures or documents</p></div>
+      <!-- CHANGE: light / dark switch -->
+      <button class="btn" id="theme" type="button" title="Switch light or dark theme" aria-label="Switch light or dark theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg></button>
+      <button class="btn" id="clear" type="button" title="Start a new conversation"><svg><use href="#i-trash"/></svg><span>Clear chat</span></button>
+    </header>
+
+    <div class="docbar" id="docbar" hidden></div>
+    <div id="log" aria-live="polite"></div>
+
+    <div class="composer">
+      <!-- CHANGE: jump to the latest message (shown only after you scroll up) -->
+      <button class="jump" id="jump" type="button" aria-label="Jump to latest message" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
+      <div class="preview" id="preview">
+        <img id="pimg" alt="Selected image preview">
+        <span id="pname"></span>
+        <button type="button" id="premove" aria-label="Remove image"><svg width="18" height="18"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="row" id="row">
+        <button class="icon" id="attach" type="button" aria-label="Attach an image or document" title="Attach an image or document"><svg><use href="#i-clip"/></svg></button>
+        <input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/gif,.pdf,.doc,.docx,.txt,.md,.csv,.rtf,.html,.htm,.pptx,.xlsx" hidden>
+        <textarea id="input" rows="1" placeholder="Ask a question, or drop an image or document here" aria-label="Message"></textarea>
+        <button class="icon send" id="send" type="button" aria-label="Send message" disabled><svg><use href="#i-send"/></svg></button>
+      </div>
+      <p class="hint">Enter to send · Shift+Enter for a new line · Esc to stop · Ctrl+K for a new chat</p>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var API = "/api/chat";
+  var MAX_BYTES = 10 * 1024 * 1024;
+  var TYPES = ["image/png","image/jpeg","image/webp","image/gif"];
+  var DOC_EXT = ["pdf","doc","docx","txt","md","csv","rtf","html","htm","pptx","xlsx"];
+  var DOC_ICON = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="8" fill="#0f766e"/><path d="M14 10h14l8 8v20H14z" fill="#fff"/><path d="M28 10v8h8" fill="#bfe3df"/><path d="M19 25h12M19 30h12M19 35h8" stroke="#0f766e" stroke-width="2"/></svg>');
+  function isImage(f){ return TYPES.indexOf(f.type)>=0; }
+  function isDoc(f){ var e=(f.name.split(".").pop()||"").toLowerCase(); return DOC_EXT.indexOf(e)>=0; }
+  var $ = function(id){ return document.getElementById(id); };
+  var log=$("log"), input=$("input"), sendBtn=$("send"), fileIn=$("file"), row=$("row");
+  var preview=$("preview"), pimg=$("pimg"), pname=$("pname");
+  var file=null, busy=false, lastReq=null, currentCtl=null, userStopped=false;   /* CHANGE: currentCtl + userStopped let the Stop button cancel the running request */
+
+  var cid = null;
+  try { cid = localStorage.getItem("lumen-cid"); } catch(e){}
+  if(!cid){
+    cid = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : "c" + Date.now() + Math.random().toString(36).slice(2);
+    try { localStorage.setItem("lumen-cid", cid); } catch(e){}
+  }
+
+  function newCid(){
+    var id=(window.crypto && crypto.randomUUID) ? crypto.randomUUID() : "c"+Date.now()+Math.random().toString(36).slice(2);
+    try { localStorage.setItem("lumen-cid", id); } catch(e){}
+    return id;
+  }
+  function icon(id){ return '<svg><use href="#'+id+'"/></svg>'; }
+  function esc(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+  /* ---------- tiny markdown renderer (headings, lists, tables, code, bold/italic) ---------- */
+  function inline(s){
+    return esc(s)
+      .replace(/`([^`]+)`/g,"<code>$1</code>")
+      .replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>")
+      .replace(/(^|[^*])\*([^*\n]+)\*/g,"$1<em>$2</em>")
+      .replace(/\[(\d{1,2})\]/g,'<sup class="cite">[$1]</sup>');
+  }
+  function cells(l){ return l.trim().replace(/^\||\|$/g,"").split("|").map(function(c){ return c.trim(); }); }
+  function md(src){
+    var L = src.replace(/\r/g,"").split("\n"), out=[], i=0, m;
+    while(i<L.length){
+      var l=L[i];
+      if(/^```/.test(l)){
+        var buf=[]; i++;
+        while(i<L.length && !/^```/.test(L[i])){ buf.push(L[i]); i++; }
+        i++;
+        /* CHANGE: wrap the code in a box with the language name and a Copy button (the click is handled once, further below) */
+        var lang=l.replace(/^```/,"").trim();
+        out.push('<div class="codewrap"><div class="codebar"><span>'+esc(lang||"code")+'</span><button class="copycode" type="button">Copy</button></div><pre><code>'+esc(buf.join("\\n"))+'</code></pre></div>'); continue;
+      }
+      if(/^\s*\|.*\|\s*$/.test(l) && i+1<L.length && /^\s*\|?\s*:?-{2,}[\s:\-|]*$/.test(L[i+1])){
+        var h=cells(l), t='<div class="tablewrap"><table><thead><tr>'+h.map(function(c){return "<th>"+inline(c)+"</th>";}).join("")+"</tr></thead><tbody>";
+        i+=2;
+        while(i<L.length && /^\s*\|/.test(L[i])){ t+="<tr>"+cells(L[i]).map(function(c){return "<td>"+inline(c)+"</td>";}).join("")+"</tr>"; i++; }
+        out.push(t+"</tbody></table></div>"); continue;
+      }
+      if((m=l.match(/^(#{1,4})\s+(.*)/))){ out.push("<h"+(m[1].length<3?3:4)+">"+inline(m[2])+"</h"+(m[1].length<3?3:4)+">"); i++; continue; }
+      if(/^\s*[-*]\s+/.test(l)){
+        var u=[]; while(i<L.length && /^\s*[-*]\s+/.test(L[i])){ u.push("<li>"+inline(L[i].replace(/^\s*[-*]\s+/,""))+"</li>"); i++; }
+        out.push("<ul>"+u.join("")+"</ul>"); continue;
+      }
+      if(/^\s*\d+[.)]\s+/.test(l)){
+        var o=[]; while(i<L.length && /^\s*\d+[.)]\s+/.test(L[i])){ o.push("<li>"+inline(L[i].replace(/^\s*\d+[.)]\s+/,""))+"</li>"); i++; }
+        out.push("<ol>"+o.join("")+"</ol>"); continue;
+      }
+      if(/^\s*$/.test(l)){ i++; continue; }
+      var p=[];
+      while(i<L.length && !/^\s*$/.test(L[i]) && !/^(```|#{1,4}\s|\s*[-*]\s|\s*\d+[.)]\s|\s*\|)/.test(L[i])){ p.push(L[i]); i++; }
+      if(!p.length){ p.push(L[i]); i++; }
+      out.push("<p>"+inline(p.join("\n")).replace(/\n/g,"<br>")+"</p>");
+    }
+    return out.join("");
+  }
+
+  /* ---------- UI helpers ---------- */
+  function scrollDown(){ log.scrollTop = log.scrollHeight; }
+
+  function showEmpty(){
+    log.innerHTML =
+      '<div class="empty" id="empty"><div class="big">'+icon("i-spark")+'</div>'+
+      '<h2>What would you like to know?</h2>'+
+      '<p>Type a question, or add a picture or a document (PDF, Word, text) and ask about it.</p>'+
+      '<div class="chips">'+
+        '<button class="chip" data-t="Explain how the internet works in simple words">Explain a concept</button>'+
+        '<button class="chip" data-t="Read the text in this image and summarise it" data-img="1">Read a screenshot</button>'+
+        '<button class="chip" data-t="What is wrong in this error screenshot, and how do I fix it?" data-img="1">Debug an error</button>'+
+        '<button class="chip" data-t="Describe what you see in this picture" data-img="1">Describe a photo</button>'+
+        '<button class="chip" data-t="Summarise this document in 5 bullet points" data-img="1">Summarise a document</button>'+
+        '<button class="chip" data-t="What are the top news headlines in India today?">Live news</button>'+
+        '<button class="chip" data-t="What is the weather in Delhi right now?">Weather now</button>'+
+      '</div></div>';
+  }
+  function clearEmpty(){ var e=$("empty"); if(e) e.remove(); }
+
+  function addUser(text, f){
+    clearEmpty();
+    var d=document.createElement("div"); d.className="msg user";
+    var b=document.createElement("div"); b.className="bubble";
+    if(f && isImage(f)){ var im=document.createElement("img"); im.className="attached"; im.alt="Image you sent"; im.src=URL.createObjectURL(f); b.appendChild(im); }
+    else if(f){ var chip=document.createElement("div"); chip.className="filechip"; chip.textContent="\uD83D\uDCC4 "+f.name; b.appendChild(chip); }
+    var p=document.createElement("p"); p.textContent=text; b.appendChild(p);
+    d.appendChild(b); log.appendChild(d); scrollDown();
+  }
+  function addBot(text){
+    var d=document.createElement("div"); d.className="msg bot";
+    d.innerHTML='<div class="avatar">'+icon("i-spark")+'</div><div class="bubble">'+md(text)+
+      '<div class="tools"><button class="tool" type="button">'+icon("i-copy")+'Copy</button></div></div>';
+    d.querySelector(".tool").addEventListener("click", function(ev){
+      var btn=ev.currentTarget;
+      (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function(){
+        btn.innerHTML=icon("i-copy")+"Copied"; setTimeout(function(){ btn.innerHTML=icon("i-copy")+"Copy"; },1500);
+      }).catch(function(){ btn.textContent="Copy failed"; });
+    });
+    log.appendChild(d); scrollDown();
+  }
+  /* the passage text; the sentence or bullet that best matches the question is highlighted */
+  function passage(text){
+    var p=document.createElement("p");
+    var q=((lastReq && lastReq.text) || "").toLowerCase();
+    var stop=["the","and","can","what","how","for","are","you","this","that","with","does","have","from","your","any"];
+    var words=(q.match(/[a-z0-9]{3,}/g) || []).filter(function(w){ return stop.indexOf(w)<0; });
+    var pieces=text.split(/(?<=[.!?])\s+|\s*\u2022\s*/);
+    var df={};
+    words.forEach(function(w){ df[w]=pieces.filter(function(x){ return x.toLowerCase().indexOf(w)>=0; }).length; });
+    var best=-1, bestScore=0;
+    pieces.forEach(function(x,i){
+      var score=0;
+      words.forEach(function(w){ if(df[w]>0 && x.toLowerCase().indexOf(w)>=0) score+=1/df[w]; });   // rare words count more
+      if(score>bestScore){ bestScore=score; best=i; }
+    });
+    pieces.forEach(function(x,i){
+      if(!x) return;
+      var node=document.createElement(i===best ? "mark" : "span");
+      node.textContent=x+" ";
+      p.appendChild(node);
+    });
+    return p;
+  }
+
+/* ---------- sources under an answer ---------- */
+  function renderSources(bubble, text, sources){
+    if(!sources || !sources.length) return;
+    var cited={};
+    (text.match(/\[(\d{1,2})\]/g) || []).forEach(function(m){ cited[parseInt(m.slice(1,-1),10)]=true; });
+    var used=sources.filter(function(s){ return cited[s.number]; });
+    if(!used.length) return; // Hide sources bar for general knowledge, live tools, and out-of-doc refusals
+    var names={};
+    used.forEach(function(s){ (names[s.file]=names[s.file]||[]).push(s.chunk); });
+    var det=document.createElement("details"); det.className="sources";
+    var sum=document.createElement("summary");
+    sum.textContent="Sources: "
+      + Object.keys(names).map(function(f){ return f+" (chunk "+names[f].join(", ")+")"; }).join(" \u00B7 ");
+    det.appendChild(sum);
+    var list=document.createElement("div"); list.className="src-list";
+    used.forEach(function(s){
+      var box=document.createElement("div"); box.className="src";
+      var head=document.createElement("b"); head.textContent="["+s.number+"] "+s.file+" \u00B7 chunk "+s.chunk+" of "+s.total;
+      var body=passage(s.excerpt);
+      box.appendChild(head); box.appendChild(body); list.appendChild(box);
+    });
+    det.appendChild(list); bubble.appendChild(det);
+  }
+
+  function streamBot(){
+    var d=document.createElement("div"); d.className="msg bot";
+    d.innerHTML='<div class="avatar">'+icon("i-spark")+'</div><div class="bubble"><div class="content"></div></div>';
+    log.appendChild(d);
+    log.style.scrollBehavior="auto";
+    var c=d.querySelector(".content"), latest="", raf=null;
+    function paint(){
+      raf=null;
+      var near = log.scrollHeight - log.scrollTop - log.clientHeight < 140;
+      c.innerHTML=md(latest);
+      if(near) log.scrollTop=log.scrollHeight;
+    }
+    return {
+      update:function(t){ latest=t; if(!raf) raf=requestAnimationFrame(paint); },
+      finish:function(t, sources, secs){
+        if(raf){ cancelAnimationFrame(raf); raf=null; }
+        latest=t; paint();
+        renderSources(d.querySelector(".bubble"), t, sources);
+/* CHANGE: the action row also has Regenerate (newest answer only) and how long the answer took */
+        document.querySelectorAll(".regen").forEach(function(b){ b.remove(); });
+        d.querySelector(".bubble").insertAdjacentHTML("beforeend",
+          '<div class="tools"><button class="tool" type="button">'+icon("i-copy")+'Copy</button>'
+          +'<button class="tool regen" type="button">'+icon("i-retry")+'Regenerate</button>'
+          +(secs ? '<span class="tool-note">'+secs+' s</span>' : '')+'</div>');
+        d.querySelector(".regen").addEventListener("click", function(){
+          if(busy || !lastReq) return;
+          d.remove();   /* replace this answer with a fresh one; a document is not uploaded again, an image is */
+          request(lastReq.text, (lastReq.file && isImage(lastReq.file)) ? lastReq.file : null, true);
+        });
+        d.querySelector(".tool").addEventListener("click", function(ev){
+          var btn=ev.currentTarget;
+          (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function(){
+            btn.innerHTML=icon("i-copy")+"Copied"; setTimeout(function(){ btn.innerHTML=icon("i-copy")+"Copy"; },1500);
+          }).catch(function(){ btn.textContent="Copy failed"; });
+        });
+      }
+    };
+  }
+
+  /* ---------- documents bar (documents the server holds for this conversation) ---------- */
+  function renderDocs(list){
+    var bar=$("docbar");
+    if(!list || !list.length){ bar.hidden=true; bar.innerHTML=""; return; }
+    bar.hidden=false; bar.innerHTML="";
+    var label=document.createElement("span"); label.textContent="Documents in this chat:"; bar.appendChild(label);
+    list.forEach(function(d){
+      var s=document.createElement("span"); s.className="docchip"; s.textContent=d.name;
+      s.title=d.chunks+" chunks indexed in the vector database"; bar.appendChild(s);
+    });
+  }
+  function refreshDocs(){
+    fetch(API+"/"+encodeURIComponent(cid)+"/documents")
+      .then(function(r){ return r.ok ? r.json() : []; })
+      .then(renderDocs).catch(function(){});
+  }
+
+  function addTyping(){
+    var d=document.createElement("div"); d.className="msg bot"; d.id="typing";
+    d.innerHTML='<div class="avatar">'+icon("i-spark")+'</div><div class="bubble"><span class="dots" aria-label="Lumen is thinking"><i></i><i></i><i></i></span></div>';
+    log.appendChild(d); scrollDown();
+  }
+  function removeTyping(){ var t=$("typing"); if(t) t.remove(); }
+  function addError(text){
+    var d=document.createElement("div"); d.className="msg err";
+    d.innerHTML='<div class="avatar">!</div><div class="bubble"></div>';
+    var b=d.querySelector(".bubble"); b.textContent=text+" ";
+    var r=document.createElement("button"); r.className="tool"; r.type="button"; r.innerHTML=icon("i-retry")+"Try again";
+    r.addEventListener("click", function(){ d.remove(); if(lastReq) request(lastReq.text, lastReq.file, true); });
+    b.appendChild(document.createElement("br")); b.appendChild(r);
+    log.appendChild(d); scrollDown();
+  }
+
+  function setBusy(v){ busy=v; refresh(); }
+  /* CHANGE: while an answer is being written the send button turns into a Stop button (and back afterwards) */
+  function refresh(){
+    if(sendBtn.classList.contains("stop") !== busy){
+      sendBtn.classList.toggle("stop", busy);
+      sendBtn.innerHTML = busy ? '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor"/></svg>' : icon("i-send");
+      sendBtn.setAttribute("aria-label", busy ? "Stop generating" : "Send message");
+    }
+    sendBtn.disabled = busy ? false : !input.value.trim();
+  }
+  /* CHANGE: cancels the running request; the partly written answer stays on screen */
+  function stopGenerating(){ if(currentCtl){ userStopped=true; currentCtl.abort(); } }
+
+  function grow(){ input.style.height="auto"; input.style.height=Math.min(input.scrollHeight,180)+"px"; }
+
+  /* ---------- image selection ---------- */
+  function setFile(f){
+    if(!f) return;
+    if(!isImage(f) && !isDoc(f)){ addNotice("Upload an image (PNG, JPEG, WebP, GIF) or a document (PDF, DOCX, TXT, MD, CSV, PPTX, XLSX)."); return; }
+    if(f.size>MAX_BYTES){ addNotice("That file is over 10 MB. Choose a smaller one."); return; }
+    file=f; pimg.src=isImage(f) ? URL.createObjectURL(f) : DOC_ICON; pname.textContent=f.name+" ("+Math.round(f.size/1024)+" KB)";
+    preview.classList.add("show"); input.focus();
+  }
+  function dropFile(){ file=null; fileIn.value=""; preview.classList.remove("show"); }
+  function addNotice(msg){ clearEmpty(); addError(msg); var last=log.lastChild; var btn=last && last.querySelector(".tool"); if(btn) btn.remove(); }
+
+  /* ---------- send ---------- */
+  function send(){
+    var text=input.value.trim();
+    if(!text || busy) return;
+    var f=file;
+    input.value=""; grow(); dropFile();
+    request(text, f, false);
+  }
+  function request(text, f, isRetry){
+    lastReq={text:text,file:f};
+    if(!isRetry) addUser(text,f);
+    addTyping(); setBusy(true);
+
+    var fd=new FormData();
+    fd.append("message", text);
+    fd.append("conversationId", cid);
+    if(f) fd.append("file", f);
+
+    var ctl=new AbortController(); var to=setTimeout(function(){ ctl.abort(); }, 170000);
+    currentCtl=ctl; userStopped=false; var t0=Date.now();   /* CHANGE: for the Stop button and the answer time */
+    var bot=null, full="", srcs=[];
+
+    // one Server-Sent Event looks like:  data:{"content":"Hello","error":null}
+    function onEvent(raw){
+      var payload=[];
+      raw.split("\n").forEach(function(l){ if(l.indexOf("data:")===0) payload.push(l.slice(5)); });
+      if(!payload.length) return;
+      var obj; try{ obj=JSON.parse(payload.join("\n")); }catch(e){ return; }
+      if(obj.error) throw new Error(obj.error);
+      if(obj.sources && obj.sources.length){ srcs=obj.sources; }
+      if(obj.content){
+        if(!bot){ removeTyping(); bot=streamBot(); }
+        full+=obj.content; bot.update(full);
+      }
+    }
+
+    fetch(API+"/stream",{method:"POST",body:fd,signal:ctl.signal}).then(function(res){
+      if(!res.ok){
+        return res.text().then(function(body){
+          var data=null; try{ data=JSON.parse(body); }catch(e){}
+          throw new Error((data && (data.detail||data.title)) || ("Request failed ("+res.status+")"));
+        });
+      }
+      var reader=res.body.getReader(), dec=new TextDecoder(), buf="";
+      function pump(){
+        return reader.read().then(function(r){
+          if(r.done){ if(buf.trim()) onEvent(buf); return; }
+          buf+=dec.decode(r.value,{stream:true}).replace(/\r\n/g,"\n");
+          var i;
+          while((i=buf.indexOf("\n\n"))>=0){ onEvent(buf.slice(0,i)); buf=buf.slice(i+2); }
+          return pump();
+        });
+      }
+      return pump();
+    }).then(function(){
+      removeTyping();
+      if(bot) bot.finish(full, srcs, ((Date.now()-t0)/1000).toFixed(1)); else addBot("I did not get a reply. Try asking again.");
+    }).catch(function(err){
+      removeTyping();
+      if(bot) bot.finish(full, srcs, ((Date.now()-t0)/1000).toFixed(1));
+      if(err.name==="AbortError" && userStopped) return;   /* CHANGE: the user pressed Stop - keep the partial answer, show no error */
+      addError(err.name==="AbortError" ? "The model took too long to answer." :
+               (err.message==="Failed to fetch" ? "Cannot reach the server. Check that the app is running." : err.message));
+    }).finally(function(){ clearTimeout(to); setBusy(false); input.focus(); refreshDocs(); });
+  }
+
+  /* ---------- events ---------- */
+  input.addEventListener("input", function(){ grow(); refresh(); });
+  input.addEventListener("keydown", function(e){ if(e.key==="Enter" && !e.shiftKey && !e.isComposing){ e.preventDefault(); send(); } });
+  sendBtn.addEventListener("click", function(){ if(busy){ stopGenerating(); } else { send(); } });   /* CHANGE: the button stops while busy */
+  $("attach").addEventListener("click", function(){ fileIn.click(); });
+  fileIn.addEventListener("change", function(){ setFile(fileIn.files[0]); });
+  $("premove").addEventListener("click", dropFile);
+
+  input.addEventListener("paste", function(e){
+    var items=(e.clipboardData||{}).items||[];
+    for(var i=0;i<items.length;i++){ if(items[i].kind==="file" && items[i].type.indexOf("image/")===0){ setFile(items[i].getAsFile()); e.preventDefault(); return; } }
+  });
+  ["dragenter","dragover"].forEach(function(n){ document.addEventListener(n,function(e){ e.preventDefault(); row.classList.add("drag"); document.body.classList.add("dragging");   /* CHANGE: show the full-window drop area */ }); });
+  ["dragleave","drop"].forEach(function(n){ document.addEventListener(n,function(e){ e.preventDefault(); if(n==="drop"||e.target===document.documentElement) { row.classList.remove("drag"); document.body.classList.remove("dragging"); } }); });
+  document.addEventListener("drop", function(e){ var f=e.dataTransfer && e.dataTransfer.files[0]; if(f) setFile(f); });
+
+  log.addEventListener("click", function(e){
+    var c=e.target.closest(".chip"); if(!c) return;
+    input.value=c.getAttribute("data-t"); grow(); refresh(); input.focus();
+    if(c.getAttribute("data-img")) fileIn.click();
+  });
+
+  $("clear").addEventListener("click", function(){
+    if(busy) return;
+    fetch(API+"/"+encodeURIComponent(cid),{method:"DELETE"}).catch(function(){});
+    cid=newCid(); lastReq=null; dropFile(); showEmpty(); renderDocs([]); input.focus();
+  });
+
+  /* CHANGE: Copy button inside code blocks (one listener for all blocks, also works while an answer is streaming) */
+  log.addEventListener("click", function(e){
+    var b=e.target.closest(".copycode"); if(!b) return;
+    var code=b.closest(".codewrap").querySelector("code").textContent;
+    (navigator.clipboard ? navigator.clipboard.writeText(code) : Promise.reject()).then(function(){
+      b.textContent="Copied"; setTimeout(function(){ b.textContent="Copy"; },1400);
+    }).catch(function(){ b.textContent="Failed"; });
+  });
+
+  /* CHANGE: "jump to latest" button - visible only when you have scrolled away from the bottom */
+  var jump=$("jump");
+  log.addEventListener("scroll", function(){ jump.hidden = (log.scrollHeight - log.scrollTop - log.clientHeight) < 240; });
+  jump.addEventListener("click", function(){ log.scrollTo({top:log.scrollHeight, behavior:"smooth"}); });
+
+  /* CHANGE: light / dark switch. The choice is saved in the browser; before any choice the system setting is used. */
+  $("theme").addEventListener("click", function(){
+    var root=document.documentElement, now=root.getAttribute("data-theme");
+    var dark = now ? now==="dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+    var next = dark ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    try{ localStorage.setItem("lumen-theme", next); }catch(e){}
+  });
+
+  /* CHANGE: keyboard shortcuts - Esc stops the answer, Ctrl+K (Cmd+K on Mac) starts a new chat */
+  document.addEventListener("keydown", function(e){
+    if(e.key==="Escape" && busy){ stopGenerating(); }
+    if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==="k"){ e.preventDefault(); $("clear").click(); }
+  });
+
+  showEmpty(); refresh(); refreshDocs(); input.focus();
+})();
+</script>
+</body>
+</html>
